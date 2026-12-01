@@ -25,8 +25,8 @@ claude --plugin-dir ./astro-flap
 ```
 
 ## What it does
-- **First prompt of each session:** shows you one line with your game link (shown to you only; it is not added to Claude's context).
-- **`/astro-flap:play`:** opens the game in your browser, linked to this machine.
+- **First prompt of each session:** opens the game in your browser, unless a game tab is already open (it checks in about once a minute). Only when you are at the session: never for scripted runs (`claude -p`) or over SSH. It also shows you one line with your game link (shown to you only; it is not added to Claude's context).
+- **`/astro-flap:play`:** opens the game, linked to this machine. In the Claude desktop app, Claude opens it in the browser pane beside the chat; elsewhere it opens in your browser.
 - **While Claude works:** the game shows "CLAUDE WORKING".
 - **When Claude finishes a turn, or needs your permission or an answer:** the game chimes, pauses your run, and the tab title says "Claude is done".
 - **Optional status line:** `Astro Flap  #3 of 41 today  best 27`. Add this to `~/.claude/settings.json` (the plugin keeps that file pointed at its current version at every session start):
@@ -44,8 +44,9 @@ claude --plugin-dir ./astro-flap
 |---|---|
 | `ASTRO_FLAP_OFF=1` | Send nothing and show nothing |
 | `ASTRO_FLAP_OFFER=0` | Skip the once-per-session link |
+| `ASTRO_FLAP_AUTO_OPEN=0` | Never open the game by itself |
 | `ASTRO_FLAP_URL=https://...` | Game address (default `https://astro-flap.pages.dev`). For the preview: `https://preview.astro-flap.pages.dev` |
-| `ASTRO_FLAP_NO_OPEN=1` | `/astro-flap:play` prints the link instead of opening a browser |
+| `ASTRO_FLAP_NO_OPEN=1` | Never open a browser at all; `/astro-flap:play` prints the link instead |
 
 ## Requirements
 bash and curl (macOS and Linux have both). On Windows, Claude Code's hooks run through Git Bash; opening the browser uses `cmd.exe /c start`, which is untested.

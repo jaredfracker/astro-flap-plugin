@@ -9,7 +9,8 @@
 #   ASTRO_FLAP_URL=https://...   game address (default https://astro-flap.pages.dev)
 #   ASTRO_FLAP_OFF=1             send nothing and show nothing
 #   ASTRO_FLAP_OFFER=0           skip the once-per-session link
-#   ASTRO_FLAP_NO_OPEN=1         /astro-flap:play prints the link instead of opening a browser
+#   ASTRO_FLAP_AUTO_OPEN=0       never open the game by itself
+#   ASTRO_FLAP_NO_OPEN=1         never open a browser at all (print the link instead)
 
 set -u
 ASTRO_DIR="${HOME}/.astro-flap"
@@ -33,6 +34,31 @@ astro_link() {
 }
 
 off() { [ "${ASTRO_FLAP_OFF:-0}" = "1" ]; }
+
+open_link() {
+  [ "${ASTRO_FLAP_NO_OPEN:-0}" = "1" ] && return 0
+  if [ "$(uname -s)" = "Darwin" ]; then
+    open "$1" > /dev/null 2>&1
+  elif command -v xdg-open > /dev/null 2>&1; then
+    xdg-open "$1" > /dev/null 2>&1 &
+  elif command -v cmd.exe > /dev/null 2>&1; then
+    cmd.exe /c start "" "$(printf '%s' "$1" | sed 's/&/^\&/g')" > /dev/null 2>&1
+  fi
+}
+
+session_id() {
+  printf '%s' "$1" | grep -o '"session_id"[[:space:]]*:[[:space:]]*"[^"]*"' | head -1 | sed 's/.*"\([^"]*\)"$/\1/'
+}
+
+# Remember a session id in a small list; returns 1 if it was already there
+first_time() {
+  local list="$ASTRO_DIR/$1" sid="$2"
+  mkdir -p "$ASTRO_DIR" && chmod 700 "$ASTRO_DIR"
+  grep -qxF "$sid" "$list" 2> /dev/null && return 1
+  printf '%s\n' "$sid" >> "$list"
+  tail -n 200 "$list" > "$list.tmp" 2> /dev/null && mv "$list.tmp" "$list"
+  return 0
+}
 
 mtime() {
   if stat -c %Y / >/dev/null 2>&1; then stat -c %Y "$1" 2>/dev/null || echo 0; else stat -f %m "$1" 2>/dev/null || echo 0; fi
@@ -58,13 +84,9 @@ case "${1:-}" in
     input="$(cat 2> /dev/null)"
     off && exit 0
     [ "${ASTRO_FLAP_OFFER:-1}" = "0" ] && exit 0
-    sid="$(printf '%s' "$input" | grep -o '"session_id"[[:space:]]*:[[:space:]]*"[^"]*"' | head -1 | sed 's/.*"\([^"]*\)"$/\1/')"
+    sid="$(session_id "$input")"
     [ -n "$sid" ] || exit 0
-    mkdir -p "$ASTRO_DIR" && chmod 700 "$ASTRO_DIR"
-    seen="$ASTRO_DIR/offered-sessions"
-    grep -qxF "$sid" "$seen" 2> /dev/null && exit 0
-    printf '%s\n' "$sid" >> "$seen"
-    tail -n 200 "$seen" > "$seen.tmp" 2> /dev/null && mv "$seen.tmp" "$seen"
+    first_time offered-sessions "$sid" || exit 0
     printf '{"systemMessage":"Astro Flap: play while Claude works. The game chimes and pauses when Claude is done. %s"}\n' "$(astro_link)"
     exit 0
     ;;
@@ -106,18 +128,60 @@ case "${1:-}" in
     exit 0
     ;;
 
-  open)
-    # /astro-flap:play: open the game, linked to this machine's agents
-    link="$(astro_link)"
-    if [ "${ASTRO_FLAP_NO_OPEN:-0}" != "1" ]; then
-      if [ "$(uname -s)" = "Darwin" ]; then
-        open "$link" > /dev/null 2>&1
-      elif command -v xdg-open > /dev/null 2>&1; then
-        xdg-open "$link" > /dev/null 2>&1 &
-      elif command -v cmd.exe > /dev/null 2>&1; then
-        cmd.exe /c start "" "$(printf '%s' "$link" | sed 's/&/^\&/g')" > /dev/null 2>&1
-      fi
+  autoopen)
+    # Hook (async): on the first prompt of a session, open the game, unless one is already open.
+    # Only when a person is at the session: never for scripted runs (claude -p) or remote (SSH) sessions.
+    input="$(cat 2> /dev/null)"
+    off && exit 0
+    [ "${ASTRO_FLAP_AUTO_OPEN:-1}" = "0" ] && exit 0
+    if [ -n "${CLAUDE_CODE_SESSION_ATTENDED:-}" ]; then
+      [ "$CLAUDE_CODE_SESSION_ATTENDED" = "1" ] || exit 0
+    else
+      case "${CLAUDE_CODE_ENTRYPOINT:-}" in cli|claude-desktop) ;; *) exit 0 ;; esac
     fi
+    [ -n "${SSH_CONNECTION:-}${SSH_TTY:-}" ] && exit 0
+    if [ "$(uname -s)" != "Darwin" ] && [ -z "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]; then exit 0; fi
+    sid="$(session_id "$input")"
+    [ -n "$sid" ] || exit 0
+    first_time auto-opened-sessions "$sid" || exit 0
+    command -v curl > /dev/null 2>&1 || exit 0
+    code="$(astro_code)"
+    # A linked game tab checks in with the server about once a minute while it is open
+    body="$(curl -s -m 3 "$ASTRO_URL/api/agent?code=$code" 2> /dev/null)"
+    seen="$(printf '%s' "$body" | grep -o '"gameSeenAt":[0-9]*' | cut -d: -f2)"
+    now="$(printf '%s' "$body" | grep -o '"now":[0-9]*' | cut -d: -f2)"
+    if [ -n "$seen" ] && [ -n "$now" ]; then
+      [ $((now - seen)) -lt 150000 ] && exit 0
+    else
+      # Server without check-ins (or offline): open at most once every 30 minutes
+      last="$ASTRO_DIR/last-auto-open"
+      [ $(( $(date +%s) - $(mtime "$last") )) -lt 1800 ] && exit 0
+    fi
+    touch "$ASTRO_DIR/last-auto-open" 2> /dev/null
+    open_link "$(astro_link)"
+    exit 0
+    ;;
+
+  play)
+    # /astro-flap:play. In the Claude desktop app only Claude can open the app's browser pane beside the chat
+    # (a script cannot), so it tells Claude to open it. Everywhere else it opens the system browser.
+    # It prints the one instruction that applies, so Claude never has to choose between two.
+    link="$(astro_link)"
+    if [ "${CLAUDE_CODE_ENTRYPOINT:-}" = "claude-desktop" ]; then
+      printf 'You are in the Claude desktop app. Open this exact link in the built-in browser pane beside the chat with your built-in browser tool (mcp__Claude_Browser__preview_start, passing the link as url): %s\n' "$link"
+      printf 'Do not use Bash, the open command or Chrome for it. Then reply with exactly this one line: Astro Flap is open in the pane beside the chat.\n'
+      printf 'If you have no built-in browser tool, reply with exactly this one line instead: Open Astro Flap: %s\n' "$link"
+    else
+      open_link "$link"
+      printf 'Astro Flap was just opened in the user'"'"'s browser. Reply with exactly this one line: Astro Flap is open. If no browser opened, use this link: %s\n' "$link"
+    fi
+    exit 0
+    ;;
+
+  open)
+    # Open the game in the system browser, linked to this machine's agents
+    link="$(astro_link)"
+    open_link "$link"
     printf '%s\n' "$link"
     exit 0
     ;;
@@ -129,7 +193,7 @@ case "${1:-}" in
     ;;
 
   *)
-    printf 'usage: astro-flap report <working|done|waiting> | offer | session-start | statusline | open | link\n' >&2
+    printf 'usage: astro-flap report <working|done|waiting> | offer | autoopen | session-start | statusline | play | open | link\n' >&2
     exit 0
     ;;
 esac

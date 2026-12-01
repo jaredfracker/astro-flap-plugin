@@ -1,7 +1,7 @@
 {
   "name": "astro-flap",
-  "version": "0.1.0",
-  "description": "Play Astro Flap, a one-tap space game, while Claude works. The game chimes and pauses when Claude is done or needs you. Sends only a random code and the words working, done or waiting; never your prompts, code or files.",
+  "version": "0.2.0",
+  "description": "Play Astro Flap, a one-tap space game, while Claude works. It opens on your first prompt of a session, then chimes and pauses your run when Claude is done or needs you. Sends only a random code and the words working, done or waiting; never your prompts, code or files.",
   "author": {
     "name": "jaredfracker",
     "url": "https://github.com/jaredfracker"
