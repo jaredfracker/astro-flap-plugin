@@ -1,0 +1,59 @@
+# Astro Flap for Claude Code
+
+A one-tap space game to play while Claude works. The game shows "CLAUDE WORKING" while Claude is busy, then chimes and pauses your run the moment Claude is done or needs you.
+
+This folder is a Claude Code plugin marketplace (`.claude-plugin/marketplace.json`) holding one plugin (`astro-flap/`).
+
+Play it in any browser: https://astro-flap.pages.dev
+
+## Install
+In Claude Code:
+```
+/plugin marketplace add jaredfracker/astro-flap-plugin
+/plugin install astro-flap@astro-flap
+```
+Or from a shell:
+```bash
+claude plugin marketplace add jaredfracker/astro-flap-plugin
+claude plugin install astro-flap@astro-flap
+```
+Then type `/astro-flap:play`, or send any prompt and click the link it shows you once per session.
+
+From a local checkout, for testing:
+```bash
+claude --plugin-dir ./astro-flap
+```
+
+## What it does
+- **First prompt of each session:** shows you one line with your game link (shown to you only; it is not added to Claude's context).
+- **`/astro-flap:play`:** opens the game in your browser, linked to this machine.
+- **While Claude works:** the game shows "CLAUDE WORKING".
+- **When Claude finishes a turn, or needs your permission or an answer:** the game chimes, pauses your run, and the tab title says "Claude is done".
+- **Optional status line:** `Astro Flap  #3 of 41 today  best 27`. Add this to `~/.claude/settings.json` (the plugin keeps that file pointed at its current version at every session start):
+  ```json
+  "statusLine": { "type": "command", "command": "~/.astro-flap/statusline.sh" }
+  ```
+
+## Privacy
+- **Sent:** a random code stored in `~/.astro-flap/agent-code`, plus one word: `working`, `done` or `waiting`. Nothing else.
+- **Never sent:** your prompts, code, file names, paths or session ids. The hook input includes your prompt; the script only reads the session id from it, locally, to show the game link once per session.
+- **Shared code:** the same code is used by the Astro Flap editor extension, so one game tab hears every agent on this machine.
+
+## Settings (environment variables)
+| Variable | Effect |
+|---|---|
+| `ASTRO_FLAP_OFF=1` | Send nothing and show nothing |
+| `ASTRO_FLAP_OFFER=0` | Skip the once-per-session link |
+| `ASTRO_FLAP_URL=https://...` | Game address (default `https://astro-flap.pages.dev`). For the preview: `https://preview.astro-flap.pages.dev` |
+| `ASTRO_FLAP_NO_OPEN=1` | `/astro-flap:play` prints the link instead of opening a browser |
+
+## Requirements
+bash and curl (macOS and Linux have both). On Windows, Claude Code's hooks run through Git Bash; opening the browser uses `cmd.exe /c start`, which is untested.
+
+## How it is tested
+- `claude plugin validate .` passes.
+- Every script command against a local server: `ASTRO_FLAP_URL=http://127.0.0.1:8788`.
+- A real Claude Code turn with `--plugin-dir`, `--setting-sources project` and `--include-hook-events`: all hooks fired, the link reached the user as an informational message, and Claude confirmed it did not see it.
+
+## License
+Not chosen yet. Until a license is added, all rights are reserved.

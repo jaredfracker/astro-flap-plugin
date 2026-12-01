@@ -1,0 +1,15 @@
+{
+  "name": "astro-flap",
+  "description": "Astro Flap, a one-tap space game to play while your coding agent works.",
+  "owner": {
+    "name": "jaredfracker",
+    "url": "https://github.com/jaredfracker"
+  },
+  "plugins": [
+    {
+      "name": "astro-flap",
+      "source": "./astro-flap",
+      "description": "Play Astro Flap, a one-tap space game, while Claude works. The game chimes and pauses when Claude is done or needs you."
+    }
+  ]
+}
