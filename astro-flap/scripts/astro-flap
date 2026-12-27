@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# Astro Flap for Claude Code. Called by the plugin's hooks, by /astro-flap:play and by the optional status line.
+# Hold My Jetpack for Claude Code. Called by the plugin's hooks, by /astro-flap:play and by the optional status line.
 #
 # Privacy: the only things ever sent are a random code (kept in ~/.astro-flap/agent-code) and one word:
 # working, done or waiting. Hook input (which contains your prompt) is read only to find the session id for the
 # once-per-session link, and is never sent anywhere.
 #
 # Settings (environment variables):
-#   ASTRO_FLAP_URL=https://...   game address (default https://astro-flap.pages.dev)
+#   ASTRO_FLAP_URL=https://...   game address (default https://holdmyjetpack.com)
 #   ASTRO_FLAP_OFF=1             send nothing and show nothing
 #   ASTRO_FLAP_OFFER=0           skip the once-per-session link
 #   ASTRO_FLAP_AUTO_OPEN=0       never open the game by itself
@@ -14,10 +14,10 @@
 
 set -u
 ASTRO_DIR="${HOME}/.astro-flap"
-ASTRO_URL="${ASTRO_FLAP_URL:-https://astro-flap.pages.dev}"
+ASTRO_URL="${ASTRO_FLAP_URL:-https://holdmyjetpack.com}"
 ASTRO_URL="${ASTRO_URL%/}"
 
-# The shared code: also used by the Astro Flap editor extension, so one game tab hears every agent on this machine
+# The shared code: also used by the Hold My Jetpack editor extension, so one game tab hears every agent on this machine
 astro_code() {
   local f="$ASTRO_DIR/agent-code" c=""
   [ -f "$f" ] && c="$(tr -dc 'a-f0-9' < "$f" | head -c 32)"
@@ -87,7 +87,7 @@ case "${1:-}" in
     sid="$(session_id "$input")"
     [ -n "$sid" ] || exit 0
     first_time offered-sessions "$sid" || exit 0
-    printf '{"systemMessage":"Astro Flap: play while Claude works. The game chimes and pauses when Claude is done. %s"}\n' "$(astro_link)"
+    printf '{"systemMessage":"Hold My Jetpack: play while Claude works. The game chimes and pauses when Claude is done. %s"}\n' "$(astro_link)"
     exit 0
     ;;
 
@@ -97,14 +97,14 @@ case "${1:-}" in
     mkdir -p "$ASTRO_DIR" && chmod 700 "$ASTRO_DIR"
     root="${CLAUDE_PLUGIN_ROOT:-$(cd "$(dirname "$0")/.." && pwd)}"
     w="$ASTRO_DIR/statusline.sh"
-    printf '#!/usr/bin/env bash\n# Written by the Astro Flap plugin at each session start. Points at the current plugin version.\nexec "%s/scripts/astro-flap" statusline\n' "$root" > "$w.tmp" \
+    printf '#!/usr/bin/env bash\n# Written by the Hold My Jetpack plugin at each session start. Points at the current plugin version.\nexec "%s/scripts/astro-flap" statusline\n' "$root" > "$w.tmp" \
       && chmod 755 "$w.tmp" && mv "$w.tmp" "$w"
     astro_code > /dev/null
     exit 0
     ;;
 
   statusline)
-    # Optional status line: "Astro Flap  #3 of 41 today  best 27". Reads a cache, refreshes it at most once a minute.
+    # Optional status line: "Hold My Jetpack  #3 of 41 today  best 27". Reads a cache, refreshes it at most once a minute.
     cat > /dev/null 2>&1
     off && exit 0
     cache="$ASTRO_DIR/status.json"
@@ -120,7 +120,7 @@ case "${1:-}" in
     rank="$(printf '%s' "$today" | grep -o '"rank":[0-9]*' | cut -d: -f2)"
     total="$(printf '%s' "$today" | grep -o '"total":[0-9]*' | cut -d: -f2)"
     best="$(printf '%s' "$body" | grep -o '"alltime":{[^}]*}' | grep -o '"best":[0-9]*' | cut -d: -f2)"
-    out="Astro Flap"
+    out="Hold My Jetpack"
     [ -n "$rank" ] && out="$out  #$rank of $total today"
     [ -n "$best" ] && out="$out  best $best"
     printf '%s' "$body" | grep -q '"paired":true' || out="$out  /astro-flap:play"
@@ -146,7 +146,7 @@ case "${1:-}" in
     first_time auto-opened-sessions "$sid" || exit 0
     command -v curl > /dev/null 2>&1 || exit 0
     code="$(astro_code)"
-    # In the Claude desktop app, the Astro Flap desktop add-on may be opening the game in the pane beside the chat
+    # In the Claude desktop app, the Hold My Jetpack desktop add-on may be opening the game in the pane beside the chat
     # right now. Give that game a few seconds to check in, so the player never gets both the pane and a browser tab.
     if [ "${CLAUDE_CODE_ENTRYPOINT:-}" = "claude-desktop" ]; then
       sleep "${ASTRO_FLAP_DESKTOP_WAIT:-8}"
@@ -174,11 +174,11 @@ case "${1:-}" in
     link="$(astro_link)"
     if [ "${CLAUDE_CODE_ENTRYPOINT:-}" = "claude-desktop" ]; then
       printf 'You are in the Claude desktop app. Open this exact link in the built-in browser pane beside the chat with your built-in browser tool (mcp__Claude_Browser__preview_start, passing the link as url): %s\n' "$link"
-      printf 'Do not use Bash, the open command or Chrome for it. Then reply with exactly this one line: Astro Flap is open in the pane beside the chat.\n'
-      printf 'If you have no built-in browser tool, reply with exactly this one line instead: Open Astro Flap: %s\n' "$link"
+      printf 'Do not use Bash, the open command or Chrome for it. Then reply with exactly this one line: Hold My Jetpack is open in the pane beside the chat.\n'
+      printf 'If you have no built-in browser tool, reply with exactly this one line instead: Open Hold My Jetpack: %s\n' "$link"
     else
       open_link "$link"
-      printf 'Astro Flap was just opened in the user'"'"'s browser. Reply with exactly this one line: Astro Flap is open. If no browser opened, use this link: %s\n' "$link"
+      printf 'Hold My Jetpack was just opened in the user'"'"'s browser. Reply with exactly this one line: Hold My Jetpack is open. If no browser opened, use this link: %s\n' "$link"
     fi
     exit 0
     ;;

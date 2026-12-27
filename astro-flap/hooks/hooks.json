@@ -1,5 +1,5 @@
 {
-  "description": "Astro Flap: opens the game on your first prompt of a session (unless it is already open) and tells it when Claude is working, done, or needs you. Sends only a random code and that one word.",
+  "description": "Hold My Jetpack: opens the game on your first prompt of a session (unless it is already open) and tells it when Claude is working, done, or needs you. Sends only a random code and that one word.",
   "hooks": {
     "SessionStart": [
       {
